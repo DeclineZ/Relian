@@ -9,7 +9,8 @@ export function customRateLimiter(limit, windowMs) {
   const hits = new Map();
   stores.push({ hits, windowMs });
   return (req, res, next) => {
-    const ip = req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
+    // CF-Connecting-IP is set by Cloudflare (tunnel); the first X-Forwarded-For entry can be forged.
+    const ip = req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']?.split(',')[0].trim() || req.socket.remoteAddress;
     const now = Date.now();
     const recent = (hits.get(ip) ?? []).filter((t) => now - t < windowMs);
     if (recent.length >= limit) {
