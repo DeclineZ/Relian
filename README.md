@@ -11,6 +11,30 @@ Everything runs locally by default: an embedded Postgres with pgvector, local em
 - **Rubric grading.** Each quiz question has key points. The LLM marks each one covered, partial or missing and quotes your words as evidence; the score itself is computed from that, so grades are consistent and explainable.
 - **SM-2 spaced repetition.** Again / Hard / Good / Easy on cards, and quiz grades feed the same scheduler.
 - **Explanations and follow-up cards** grounded in the same notebook.
+- **Mind maps, XP and community decks** carried over from the original app.
+
+### Screenshots
+
+Flashcard generation
+<img width="1920" height="1080" alt="Flashcard generation" src="https://github.com/user-attachments/assets/6a40e207-3209-4682-9281-6ab10c50b5ff" />
+
+Summaries with Mermaid mind maps
+<img width="1920" height="1080" alt="Summaries" src="https://github.com/user-attachments/assets/28d04b73-4bc6-4e59-ab62-bcc56e5ba51f" />
+
+Cards with illustrations
+<img width="1920" height="1080" alt="Cards with illustrations" src="https://github.com/user-attachments/assets/967ee6b7-a99e-4fca-a6e3-0807c3ac43b0" />
+
+SM-2 review
+<img width="1920" height="1080" alt="SM-2 review" src="https://github.com/user-attachments/assets/ca718e07-40bf-475d-8818-9a474fcfdaae" />
+
+Open-ended quizzes with AI grading
+<img width="1920" height="1080" alt="Quizzes" src="https://github.com/user-attachments/assets/77243085-58f6-47ad-8d2e-3a8961138aae" />
+
+AI explanations
+<img width="1920" height="1080" alt="AI explanations" src="https://github.com/user-attachments/assets/0ca81d72-6e7c-4f48-861c-d54cd0c1a9bc" />
+
+Gamification and community
+<img width="1920" height="1080" alt="Gamification and community" src="https://github.com/user-attachments/assets/655aa11b-5b13-4ec4-8cab-d2fc861978f9" />
 
 ## How retrieval works
 
