@@ -133,7 +133,11 @@ For Supabase, set `DATABASE_URL` to the project's connection string; the `vector
 
 ### Deploying
 
-The local defaults (embedded database, ~700 MB of models on CPU) suit a laptop or a small VM, not serverless functions. On Vercel or similar, set `DATABASE_URL` (Supabase), `EMBEDDING_PROVIDER=openai` with an embeddings API, and `RERANKER=llm` or `RERANKER=none`. Rate limiting and a 4 MB upload cap switch on automatically when `NODE_ENV=production` or `VERCEL` is set.
+The local defaults (embedded database, ~700 MB of models on CPU) suit a laptop or a small VM, not serverless functions; the backend bundle is too large for a Vercel function.
+
+The live demo splits the two: Vercel builds only the frontend (`vercel.json` at the repo root), with `VITE_API_URL` pointing at a backend running on a home machine behind a Cloudflare Tunnel. That backend runs with `RATE_LIMIT=true` and `CORS_ORIGINS` set to the frontend's domain.
+
+To run the backend serverless instead, on Vercel or similar, set `DATABASE_URL` (Supabase), `EMBEDDING_PROVIDER=openai` with an embeddings API, and `RERANKER=llm` or `RERANKER=none`. Rate limiting and a 4 MB upload cap switch on automatically when `NODE_ENV=production` or `VERCEL` is set.
 
 ## Project layout
 

@@ -1,8 +1,8 @@
-// Backend base URL. Web builds call the same origin ("/api", proxied by Vite in dev);
-// Capacitor builds need an absolute URL.
+// Backend base URL. Web builds use VITE_API_URL when set (e.g. a tunnel to a self-hosted
+// backend), otherwise the same origin ("/api", proxied by Vite in dev).
 const isCapacitor = typeof window !== 'undefined' && window?.Capacitor?.isNativePlatform?.();
 export const API_BASE = isCapacitor
-  ? import.meta.env.VITE_API_URL || 'https://relian-backend.vercel.app'
+  ? import.meta.env.VITE_API_URL || 'https://relian-api.thiramet.com'
   : import.meta.env.VITE_API_URL || '';
 
 export const apiUrl = (path) => `${API_BASE}/api${path}`;
