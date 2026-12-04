@@ -1,11 +1,10 @@
 // src/pages/FlashcardPlayer.jsx
 import { useParams, useNavigate } from 'react-router-dom';
 import { useState, useEffect, useRef } from 'react';
-import axios from 'axios';
 import { useDecks } from './lib/DeckContext.jsx';
 import confetti from 'canvas-confetti';
-import { withTimeout } from './lib/aiTimeout.js';
-import { calculateNext } from './lib/sm2.js';
+import { apiJson } from './lib/api.js';
+import { calculateNext, isDue } from './lib/sm2.js';
 import "./mobileLandscape.css";
 
 import FlashcardCard from './components/FlashcardPlayer/FlashcardCard.jsx';
@@ -26,7 +25,7 @@ export default function FlashcardPlayer() {
 
   const [index, setIndex] = useState(0);
   const [showAnswer, setShowAnswer] = useState(false);
-  const [aiExplanation, setAiExplanation] = useState('');
+  const [aiExplanation, setAiExplanation] = useState(null); // { explanation, citations }
   const [loadingAi, setLoadingAi] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [sessionTime, setSessionTime] = useState(0);
@@ -43,17 +42,11 @@ export default function FlashcardPlayer() {
   const [cardStartTime, setCardStartTime] = useState(0);
   const [cardElapsedTime, setCardElapsedTime] = useState(0);
   const [isTimerRunning, setIsTimerRunning] = useState(false);
-  const isCapacitor = window?.Capacitor?.isNativePlatform();
-  const BASE = isCapacitor
-    ? (import.meta.env.VITE_API_URL || 'https://relian-backend.vercel.app')
-    : (import.meta.env.VITE_API_URL || '');
-
 
   const deck = decks.find(d => String(d.id) === id);
-  const [sessionCards] = useState(() => {
-    const now = Date.now();
-    return deck.cards.filter(c => new Date(c.nextReview).getTime() <= now);
-  });
+  const notebookId = deck?.notebookId ?? deck?.id;
+  // Session queue: due cards; "Again" re-queues a card at the end of this session.
+  const [sessionCards, setSessionCards] = useState(() => (deck?.cards ?? []).filter((c) => isDue(c)));
 
   const cards = sessionCards;
   const totalDue = cards.length
@@ -62,11 +55,10 @@ export default function FlashcardPlayer() {
 
 
 
-  const { userXP, setUserXP } = useDecks();
+  const { setUserXP } = useDecks();
   const [xpMessage, setXpMessage] = useState('');
   const [showXpMessage, setShowXpMessage] = useState(false);
 
-  const [sessionStudied, setSessionStudied] = useState(0)
 
   const { learningPrefs, setLearningPrefs } = useDecks();
 
@@ -102,7 +94,7 @@ export default function FlashcardPlayer() {
   useEffect(() => {
     const prevIdx = prevIndexRef.current;
     if (prevIdx !== index) {
-      const prevCard = deck.cards[prevIdx];
+      const prevCard = cards[prevIdx];
       if (
         prevCard &&
         liked.has(prevCard.id) &&
@@ -153,7 +145,7 @@ export default function FlashcardPlayer() {
     liked,
     appliedLikes,
     learningPrefs,
-    deck.cards,
+    cards,
     setLearningPrefs,
     setAppliedLikes,
     setStyleMessage,
@@ -171,9 +163,6 @@ export default function FlashcardPlayer() {
     });
   }, [isFinished]);
 
-  useEffect(() => {
-    setSessionStudied(0)
-  }, [id])
 
   useEffect(() => {
     setCardStartTime(Date.now());
@@ -195,6 +184,8 @@ export default function FlashcardPlayer() {
     return () => clearInterval(timer);
   }, []);
 
+
+  if (!deck) return <div className="p-8 text-black">Deck not found.</div>;
 
   if (index >= cards.length || cards.length === 0) {
     return (
@@ -244,11 +235,10 @@ export default function FlashcardPlayer() {
   async function handleAiExplanation() {
     setLoadingAi(true);
     try {
-      const { data } = await withTimeout(
-        axios.post(`${BASE}/api/explanation`, { question: card.question, answer: card.answer }),
-        20_000,
-        { explanation: 'หินอัคนีพุ คือ หินที่เกิดจากการเย็นตัวและแข็งตัวของแมกมาใต้ผิวโลก โดยแมกมาเหล่านี้ถูกขับพุ่งออกมาจากใต้พื้นโลกผ่านกระบวนการภูเขาไฟระเบิด หรือการปะทุของภูเขาไฟ เมื่อแมกมาเหล่านี้สัมผัสกับอากาศหรือน้ำ อุณหภูมิและความดันที่ลดลงทำให้แร่ธาตุต่างๆ ในแมกมาเริ่มแข็งตัวและตกผลึก กลายเป็นหินอัคนีพุที่มีเนื้อละเอียดและโครงสร้างที่มีลักษณะเฉพาะ หินบะซอลต์ หินไรโอไลต์ และหินแอนดีไซต์ เป็นตัวอย่างของหินอัคนีพุที่พบได้ทั่วไป หินเหล่านี้มีลักษณะเนื้อละเอียดและมักจะมีสีเข้ม หินบะซอลต์มักพบในบริเวณที่มีการปะทุของภูเขาไฟใต้มหาสมุทร หินไรโอไลต์และหินแอนดีไซต์มักพบในบริเวณที่มีภูเขาไฟบนพื้นทวีป การเกิดของหินเหล่านี้จึงเกี่ยวข้องกับกระบวนการเคลื่อนที่ของแผ่นธรณีภาคและกระบวนการภูเขาไฟ ซึ่งทำให้เราเข้าใจถึงการเปลี่ยนแปลงของพื้นโลกและประวัติศาสตร์ของโลกเราได้ดีขึ้น' }
-      );
+      const data = await apiJson('/explanation', {
+        method: 'POST',
+        body: { question: card.question, answer: card.answer, notebookId },
+      });
 
       const xp = calculateXP(true, 0, false, true, false);
       setUserXP(prevXP => prevXP + xp);
@@ -259,18 +249,17 @@ export default function FlashcardPlayer() {
         setShowXpMessage(false);
       }, 2000);
 
-      setAiExplanation(data.explanation);
+      setAiExplanation(data);
       setDrawer(true);
     } catch (err) {
-      console.error(err);
-      alert('Failed to fetch AI explanation');
+      alert(`Could not get an explanation: ${err.message}`);
     } finally {
       setLoadingAi(false);
     }
   }
 
-  function handleNext() {
-    if (index < cards.length - 1) {
+  function handleNext(requeued = false) {
+    if (index < cards.length - 1 || requeued) {
       setIndex(index + 1);
       setShowAnswer(false);
       setDrawer(false);
@@ -280,7 +269,9 @@ export default function FlashcardPlayer() {
 
   }
 
-  async function rate(isCorrect) {
+  // quality: SM-2 grade from the Again/Hard/Good/Easy buttons (1/3/4/5).
+  async function rate(quality) {
+    const isCorrect = quality >= 3;
     const timeTaken = (Date.now() - cardStartTime) / 1000;
     const previousTime = localStorage.getItem(`card-${card.id}-time`);
     const isFaster = previousTime ? timeTaken < previousTime : false;
@@ -291,17 +282,15 @@ export default function FlashcardPlayer() {
     setShowXpMessage(true);
     setTimeout(() => setShowXpMessage(false), 2000);
 
-    const quality = isCorrect ? 5 : 1;
-    const { repetition, interval, efactor, nextReview } =
+    const { repetition, interval, efactor, nextReview, lastReviewed } =
       calculateNext(card, quality);
 
-    const previousPoint = card.point;
+    const previousPoint = card.point ?? 0;
     const newPoint = previousPoint + (isCorrect ? 6 : -2);
 
     const justLearned = previousPoint <= 5 && newPoint > 5;
     if (justLearned) {
       console.log(`Card ${card.id} just graduated!`);
-      setSessionStudied(s => s + 1);
     }
 
     setDecks(prev =>
@@ -317,25 +306,20 @@ export default function FlashcardPlayer() {
               interval,
               efactor,
               nextReview,
+              lastReviewed,
             } : c
           ),
-          due: d.cards
-            .map(c =>
-              c.id === card.id
-                ? { ...c, nextReview }
-                : c
-            )
-            .filter(c => c.nextReview <= Date.now())
-            .length,
-          learned: justLearned ? d.learned + 1 : d.learned,
+          due: d.cards.filter(c => (c.id === card.id ? false : isDue(c))).length + (isCorrect ? 0 : 1),
+          learned: justLearned ? (d.learned ?? 0) + 1 : d.learned,
         };
       })
     );
 
 
+    if (!isCorrect) setSessionCards((q) => [...q, { ...card, repetition, interval, efactor }]);
     setShowAnswer(false);
-    setAiExplanation('');
-    handleNext();
+    setAiExplanation(null);
+    handleNext(!isCorrect);
   }
 
 
@@ -344,18 +328,10 @@ export default function FlashcardPlayer() {
     setLoadingMore(true);
     setMoreOpen(true);
     try {
-      const { data } = await withTimeout(
-        axios.post(`${BASE}/api/related-cards`, { question: card.question, answer: card.answer }),
-        2500_000,
-        {
-          cards: [
-            { id: 'mock1', question: 'หินแอนดีไซต์มีลักษณะอย่างไร', answer: 'เป็นหินอัคนีพุที่มีเนื้อละเอียดและสีเข้ม', keyword: '', needs_image: false },
-            { id: 'mock2', question: 'หินอัคนีพุสามารถนำไปใช้ประโยชน์อย่างไร', answer: 'สามารถนำไปใช้เป็นวัสดุก่อสร้างและวัสดุในการทำถนน', keyword: '', needs_image: false },
-            { id: 'mock3', question: 'หินอัคนีพุคืออะไร', answer: 'หินที่เกิดจากการเย็นตัวของแมกมาใต้ผิวโลก', keyword: '', needs_image: false }
-
-          ]
-        }
-      );
+      const data = await apiJson('/related-cards', {
+        method: 'POST',
+        body: { question: card.question, answer: card.answer, notebookId },
+      });
 
 
       setMoreCards(data.cards);
@@ -369,8 +345,8 @@ export default function FlashcardPlayer() {
       setTimeout(() => {
         setShowXpMessage(false);
       }, 2000);
-    } catch {
-      alert('AI failed to generate extra cards');
+    } catch (err) {
+      alert(`Could not generate more cards: ${err.message}`);
       setMoreOpen(false);
     } finally { setLoadingMore(false); }
   }
@@ -384,7 +360,7 @@ export default function FlashcardPlayer() {
     const defaultSrs = {
       point: 0,
       repetition: 0,
-      interval: 1,
+      interval: 0,
       efactor: 2.5,
       nextReview: Date.now(),
     };
@@ -393,7 +369,9 @@ export default function FlashcardPlayer() {
       .map(c => ({ ...defaultSrs, ...c }));
     setDecks((prev) =>
       prev.map((d) =>
-        d.id === deck.id ? { ...d, cards: [...d.cards, ...selected], total: d.cards.length + selected.length } : d,
+        d.id === deck.id
+          ? { ...d, cards: [...d.cards, ...selected], total: d.cards.length + selected.length, due: (d.due ?? 0) + selected.length }
+          : d,
       ),
     );
     setMoreOpen(false);
@@ -414,6 +392,7 @@ export default function FlashcardPlayer() {
           {isTimerRunning ? ((Date.now() - cardStartTime) / 1000).toFixed(2) : cardElapsedTime} sec
         </span>
         <FlashcardCard
+          key={`${card.id}-${index}`}
           card={card}
           showAnswer={showAnswer}
           onShowAnswer={handleShowAnswer}
@@ -424,6 +403,7 @@ export default function FlashcardPlayer() {
           showAnswer={showAnswer}
           onShowAnswer={handleShowAnswer}
           onRate={rate}
+          card={card}
           onAI={handleAiExplanation}
           onAddMore={openAddMore}
           loadingAi={loadingAi}
@@ -442,7 +422,8 @@ export default function FlashcardPlayer() {
         open={drawer}
         question={card?.question}
         answer={card?.answer}
-        explanation={aiExplanation}
+        explanation={aiExplanation?.explanation}
+        citations={aiExplanation?.citations}
         loading={loadingAi}
         onClose={() => setDrawer(false)}
       />

@@ -37,3 +37,9 @@ uploads/
 *.njsproj
 *.sln
 *.sw?
+
+# ReLian local data: embedded Postgres, downloaded models, eval output
+backend/data/
+backend/.cache/
+backend/.scratch/
+backend/eval/results/

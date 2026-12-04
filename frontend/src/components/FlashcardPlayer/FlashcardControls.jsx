@@ -1,9 +1,17 @@
-// FlashcardControls.jsx
-// Buttons (Show Answer, Remembered, Try Again, AI, Add More)
+// Show Answer, then SM-2 ratings (Again / Hard / Good / Easy) plus the AI helpers.
 
 import { Lightbulb } from "lucide-react";
+import { RATINGS, formatInterval, previewIntervals } from "../../lib/sm2.js";
+
+const RATING_STYLES = {
+  again: "bg-red-600 hover:bg-red-700",
+  hard: "bg-amber-500 hover:bg-amber-600",
+  good: "bg-green-600 hover:bg-green-700",
+  easy: "bg-sky-600 hover:bg-sky-700",
+};
 
 export default function FlashcardControls({
+  card,
   showAnswer,
   onShowAnswer,
   onRate,
@@ -21,23 +29,23 @@ export default function FlashcardControls({
       </button>
     );
   }
+  const preview = card ? previewIntervals(card) : {};
   return (
-    <div className="flex flex-wrap justify-between tabby">
-      <div className="flex flex-wrap justify-center gap-2">
-        <button
-          onClick={() => onRate(true)}
-          className="px-6 py-2 bg-green-600 text-white rounded hover:bg-green-700"
-        >
-          Remembered
-        </button>
-        <button
-          onClick={() => onRate(false)}
-          className="px-6 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-        >
-          Try Again
-        </button>
+    <div className="flex flex-wrap justify-between gap-4 tabby">
+      <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="How well did you remember?">
+        {RATINGS.map((r) => (
+          <button
+            key={r.key}
+            onClick={() => onRate(r.quality)}
+            className={`flex min-w-20 flex-col items-center rounded px-4 py-1.5 text-white ${RATING_STYLES[r.key]}`}
+          >
+            <span className="font-semibold">{r.label}</span>
+            {preview[r.key] !== undefined && (
+              <span className="text-xs opacity-85">{formatInterval(preview[r.key])}</span>
+            )}
+          </button>
+        ))}
       </div>
-      {/* AI Explanation and Add More */}
       <div className="flex flex-wrap justify-center gap-2">
         <button
           onClick={onAI}

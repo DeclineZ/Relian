@@ -1,107 +1,108 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useParams } from 'react-router-dom';
+import DOMPurify from 'dompurify';
 import { useDecks } from './lib/DeckContext';
-import mermaid from 'mermaid';
 import openDiagramInNewTab from './lib/openDiagram';
+import { useSourceViewer } from './components/sources/SourceViewer.jsx';
 
-mermaid.initialize({
-  startOnLoad: false,
-  theme: 'default',
-  securityLevel: 'strict',
-  flowchart: {
-    htmlLabels: true
-  },
-  themeVariables: {
-    fontSize: '20px',
-  },
-});
+// Mermaid is large; load it only when a summary actually contains a diagram.
+let mermaidPromise = null;
+function loadMermaid() {
+  mermaidPromise ??= import('mermaid').then(({ default: mermaid }) => {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'default',
+      securityLevel: 'strict',
+      flowchart: { htmlLabels: true },
+      themeVariables: { fontSize: '20px' },
+    });
+    return mermaid;
+  });
+  return mermaidPromise;
+}
+
+// The summary is LLM-written HTML: sanitize it, keeping the citation markers' data attributes.
+function sanitize(html) {
+  return DOMPurify.sanitize(html.replace(/ า/g, 'ำ').normalize('NFC'), {
+    ADD_ATTR: ['data-chunk-id', 'data-document-id', 'data-page'],
+    FORBID_TAGS: ['style', 'form', 'input', 'button'],
+  });
+}
 
 export default function SummaryTab() {
   const { id } = useParams();
   const { decks } = useDecks();
+  const { openSource } = useSourceViewer();
   const deck = decks.find((d) => String(d.id) === id);
   const containerRef = useRef(null);
+  const html = useMemo(() => sanitize(deck?.summaryHtml ?? ''), [deck?.summaryHtml]);
 
-  const renderMermaidDiagrams = () => {
+  useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    const nodes = Array.from(container.querySelectorAll('.mermaid:not([data-processed])'));
+    if (!nodes.length) return;
+    let cancelled = false;
 
-    const nodes = Array.from(container.querySelectorAll('.mermaid'));
-    nodes.forEach((el) => {
-      const dsl = el.textContent.trim();
+    (async () => {
+      const mermaid = await loadMermaid();
+      for (const el of nodes) {
+        try {
+          await mermaid.parse(el.textContent.trim());
+        } catch (err) {
+          console.warn('Mermaid parse failed:', err);
+          el.remove();
+        }
+      }
+      if (cancelled) return;
+      const valid = nodes.filter((el) => el.isConnected);
       try {
-        mermaid.parse(dsl);
+        await mermaid.run({ nodes: valid });
       } catch (err) {
-        console.warn('Mermaid parse failed:', err);
-        el.remove();
+        console.warn('Mermaid render failed:', err);
+        valid.forEach((el) => el.remove());
         return;
       }
-    });
-
-    try {
-      mermaid.run();
-      container.querySelectorAll('.mermaid').forEach((block) => {
-        if (block.__relianBound) return;
+      valid.forEach((block) => {
         block.style.cursor = 'zoom-in';
+        block.title = 'Open diagram in a new tab';
         block.addEventListener('click', () => {
           const svg = block.querySelector('svg');
           if (svg) openDiagramInNewTab(svg);
         });
-        block.__relianBound = true;
       });
-    } catch (err) {
-      console.warn('Mermaid render failed:', err);
-      container.querySelectorAll('.mermaid').forEach((el) => el.remove());
-    }
-  };
+    })();
 
-  useEffect(() => {
-  if (!containerRef.current) return;
+    return () => {
+      cancelled = true;
+    };
+  }, [html]);
 
-  let timeoutId = null;
+  // Citation markers are plain HTML (<sup class="cite" data-chunk-id ...>), so delegate clicks.
+  function handleClick(e) {
+    const cite = e.target.closest?.('.cite[data-chunk-id]');
+    if (!cite) return;
+    openSource({
+      chunkId: cite.dataset.chunkId,
+      documentId: cite.dataset.documentId,
+      page: Number(cite.dataset.page) || null,
+    });
+  }
 
-  const observer = new MutationObserver((mutations) => {
-    let shouldRender = false;
-    for (const mutation of mutations) {
-      for (const node of mutation.addedNodes) {
-        if (
-          node.nodeType === 1 && // ELEMENT_NODE
-          node.matches &&
-          node.matches('.mermaid')
-        ) {
-          shouldRender = true;
-        }
-      }
-    }
+  if (!deck) return <p className="p-4 text-gray-500">Deck not found</p>;
 
-    if (shouldRender) {
-      // Debounce multiple rapid calls
-      clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        renderMermaidDiagrams();
-      }, 50);
-    }
-  });
-
-  observer.observe(containerRef.current, {
-    childList: true,
-    subtree: true,
-  });
-
-  return () => {
-    observer.disconnect();
-    clearTimeout(timeoutId);
-  };
-}, []);
-
-  return !deck ? (
-    <p className="p-4 text-gray-500">Deck not found</p>
-  ) : (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+  return (
+    <div className="rounded-2xl border border-gray-100 bg-white p-6 shadow-sm">
+      {deck.sources?.length > 0 && (
+        <p className="mb-4 text-sm text-gray-500">
+          Summary of {deck.sources.map((s) => s.filename).join(', ')}. Click a page marker to see the passage it came from.
+        </p>
+      )}
       <div
         ref={containerRef}
-        className="prose max-w-none text-black"
-        dangerouslySetInnerHTML={{ __html: deck.summaryHtml.replace(/ \u0E32/g, '\u0E33').normalize('NFC') }}
+        onClick={handleClick}
+        className="summary-body prose max-w-none text-black"
+        dangerouslySetInnerHTML={{ __html: html }}
       />
     </div>
   );

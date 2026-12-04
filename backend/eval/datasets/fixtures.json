@@ -1,0 +1,41 @@
+{
+  "description": "Hand-labelled questions over the two test fixtures. Each question has the page that answers it and a short evidence phrase that the retrieved passage must contain. About half are paraphrased (no shared keywords, favouring dense retrieval) and half use exact terms (favouring BM25).",
+  "documents": [
+    { "id": "water", "path": "test/fixtures/water-cycle.pdf" },
+    { "id": "rocks", "path": "test/fixtures/rocks-th.pdf" }
+  ],
+  "questions": [
+    { "doc": "water", "page": 1, "evidence": "glaciers and ice caps", "q": "Where is most of the planet's fresh water stored?" },
+    { "doc": "water", "page": 1, "evidence": "97 percent", "q": "What share of Earth's water is salty?" },
+    { "doc": "water", "page": 1, "evidence": "driven by energy from the Sun", "q": "What powers the movement of water around the planet?" },
+    { "doc": "water", "page": 1, "evidence": "low humidity and wind", "q": "Which weather conditions make puddles dry up faster?" },
+    { "doc": "water", "page": 1, "evidence": "Sublimation", "q": "How can ice become a gas without melting first?" },
+    { "doc": "water", "page": 2, "evidence": "stomata", "q": "What are stomata?" },
+    { "doc": "water", "page": 2, "evidence": "150,000 litres", "q": "How much water can one big oak give off in a year?" },
+    { "doc": "water", "page": 2, "evidence": "evapotranspiration", "q": "Why do scientists use the term evapotranspiration?" },
+    { "doc": "water", "page": 2, "evidence": "condensation nuclei", "q": "What do tiny cloud droplets form around?" },
+    { "doc": "water", "page": 2, "evidence": "dew point", "q": "What is the dew point?" },
+    { "doc": "water", "page": 2, "evidence": "Fog is simply a cloud", "q": "Why does mist appear near the ground on still, chilly nights?" },
+    { "doc": "water", "page": 3, "evidence": "too heavy to stay suspended", "q": "Why do drops eventually fall out of the sky?" },
+    { "doc": "water", "page": 3, "evidence": "Hail forms inside thunderstorm clouds", "q": "How do hailstones grow?" },
+    { "doc": "water", "page": 3, "evidence": "aquifer", "q": "What is an aquifer?" },
+    { "doc": "water", "page": 3, "evidence": "flash flooding", "q": "Why do paved cities flood so easily?" },
+    { "doc": "water", "page": 3, "evidence": "springs or is pumped out through wells", "q": "How does underground water come back to the surface?" },
+    { "doc": "water", "page": 4, "evidence": "Deforestation reduces transpiration", "q": "How does cutting down forests affect rain?" },
+    { "doc": "water", "page": 4, "evidence": "seven percent more water vapour", "q": "Why are downpours getting heavier as the planet warms?" },
+    { "doc": "water", "page": 4, "evidence": "Protecting wetlands", "q": "What can people do to keep the water cycle healthy?" },
+    { "doc": "water", "page": 4, "evidence": "Building dams", "q": "What effect do reservoirs have on rivers?" },
+
+    { "doc": "rocks", "page": 1, "evidence": "หินอัคนีหินตะกอนและหินแปร", "q": "หินแบ่งออกเป็นกี่ประเภท อะไรบ้าง" },
+    { "doc": "rocks", "page": 1, "evidence": "เรียกว่าลาวา", "q": "แมกมากับลาวาต่างกันอย่างไร" },
+    { "doc": "rocks", "page": 1, "evidence": "เย็นตัวช้าใต้ผิวโลก", "q": "ทำไมหินแกรนิตจึงมีผลึกขนาดใหญ่" },
+    { "doc": "rocks", "page": 1, "evidence": "พัมมิซ", "q": "หินชนิดไหนลอยน้ำได้" },
+    { "doc": "rocks", "page": 2, "evidence": "ไดอะเจเนซิส", "q": "ไดอะเจเนซิสคืออะไร" },
+    { "doc": "rocks", "page": 2, "evidence": "ซากดึกดำบรรพ์", "q": "จะพบฟอสซิลได้ในหินประเภทใด" },
+    { "doc": "rocks", "page": 2, "evidence": "ฟองแก๊สคาร์บอนไดออกไซด์", "q": "ถ้าหยดกรดลงบนหินปูนจะเกิดอะไรขึ้น" },
+    { "doc": "rocks", "page": 3, "evidence": "หินอ่อนซึ่งแปรสภาพมาจากหินปูน", "q": "หินอ่อนเกิดมาจากหินอะไร" },
+    { "doc": "rocks", "page": 3, "evidence": "แผ่นเปลือกโลกชนกัน", "q": "การแปรสภาพของหินมักเกิดขึ้นที่บริเวณใด" },
+    { "doc": "rocks", "page": 3, "evidence": "ริ้วขนาน", "q": "ลักษณะริ้วขนานเกิดจากอะไร" },
+    { "doc": "rocks", "page": 3, "evidence": "เลือกวัสดุก่อสร้าง", "q": "การรู้จักหินมีประโยชน์ในชีวิตประจำวันอย่างไร" }
+  ]
+}

@@ -4,6 +4,8 @@ import { useParams } from 'react-router-dom';
 
 
 import { CreditCard, Edit, Trash2, Check, X, Clock, Plus } from 'lucide-react';
+import { BloomBadge } from './lib/bloom.jsx';
+import { SourceChips } from './components/sources/Citations.jsx';
 
 export default function FlashcardView() {
   const { decks, setDecks } = useDecks();
@@ -89,7 +91,7 @@ export default function FlashcardView() {
         className="w-full bg-gradient-to-r from-blue-500 to-indigo-600 hover:from-blue-600 hover:to-indigo-600 text-white font-semibold py-6 px-6 rounded-2xl transition-all duration-200 flex items-center justify-center space-x-3 shadow-md hover:shadow-lg transform hover:-translate-y-0.5"
       >
         <Plus className="w-6 h-6" />
-        <span className="text-lg">Add New Quiz Question</span>
+        <span className="text-lg">Add New Flashcard</span>
       </button>
 
       <div className="space-y-3">
@@ -172,16 +174,6 @@ function FlashcardItem({ card, index, onUpdate, onDelete, onRemove }) {
     }
   };
 
-  const colorClass = taxonomy => {
-    const baseMap = {
-      Remembering: 'blue',
-      Understanding: 'green',
-      Applying: 'yellow',
-      Manual: 'purple',
-    };
-    const base = baseMap[taxonomy] || 'gray';
-    return isDue ? `text-${base}-600` : `text-${base}-300`;
-  };
 
   return (
     <div
@@ -196,7 +188,7 @@ function FlashcardItem({ card, index, onUpdate, onDelete, onRemove }) {
             <span className="inline-flex w-8 h-8 items-center justify-center bg-blue-100 text-blue-600 rounded-full text-sm font-semibold">
               {index}
             </span>
-            <span className={`${colorClass(card.taxonomy)} font-semibold`}>{card.taxonomy}</span>
+            <BloomBadge level={card.taxonomy} className={isDue ? '' : 'opacity-60'} />
           </div>
           <div className="flex space-x-1">
             {!isEditing ? (
@@ -271,6 +263,7 @@ function FlashcardItem({ card, index, onUpdate, onDelete, onRemove }) {
                 )}
               </div>
             </div>
+            {!isEditing && <SourceChips citations={card.citations} />}
           </div>
         </div>
 

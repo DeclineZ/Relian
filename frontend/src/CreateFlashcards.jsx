@@ -8,12 +8,13 @@ import {
     Trash2,
     ImagePlus,
 } from "lucide-react";
-import axios from "axios";
+import { streamNdjson } from "./lib/api.js";
 import { useNavigate } from "react-router-dom";
 import { v4 as uuid } from "uuid";
 import { useDecks } from "./lib/DeckContext.jsx";
 import "./mobileLandscape.css";
 
+const MAX_UPLOAD_MB = Number(import.meta.env.VITE_MAX_UPLOAD_MB) || 25;
 
 function ModeButton({ children, icon, active, onClick, ...rest }) {
     return (
@@ -32,50 +33,30 @@ function ModeButton({ children, icon, active, onClick, ...rest }) {
 }
 
 export default function CreateFlashcards() {
-    const isCapacitor = window?.Capacitor?.isNativePlatform();
-    const BASE = isCapacitor
-        ? (import.meta.env.VITE_API_URL || 'https://relian-backend.vercel.app')
-        : (import.meta.env.VITE_API_URL || '');
-
     const navigate = useNavigate();
     const { setDecks, learningPrefs } = useDecks();
     const [loading, setLoading] = useState(false);
+    // Real progress streamed from the backend (indexing, then generation).
     const [progress, setProgress] = useState(0);
+    const [displayed, setDisplayed] = useState(0);
+    const [stageMessage, setStageMessage] = useState("Uploading PDF...");
+    const abortRef = useRef(null);
 
-    const getLoadingMessage = (p) => {
-        if (p < 20) return "Uploading and processing PDF document...";
-        if (p < 50) return "Extracting text and identifying key concepts...";
-        if (p < 75) return "Generating flashcard definitions and keywords...";
-        if (p < 92) return "Synthesizing review questions and summaries...";
-        return "Polishing your brand new study deck...";
-    };
-
+    // Ease the bar toward the latest server-reported value; creep slowly during long LLM calls.
     useEffect(() => {
         if (!loading) {
-            setProgress(0);
+            setDisplayed(0);
             return;
         }
-
-        setProgress(5);
         const timer = setInterval(() => {
-            setProgress((prev) => {
-                if (prev >= 99) return prev;
-                let increment = 0;
-                if (prev < 30) {
-                    increment = Math.random() * 3 + 1; // 1-4%
-                } else if (prev < 60) {
-                    increment = Math.random() * 1.5 + 0.5; // 0.5-2%
-                } else if (prev < 85) {
-                    increment = Math.random() * 0.8 + 0.2; // 0.2-1%
-                } else {
-                    increment = Math.random() * 0.15 + 0.05; // 0.05-0.2%
-                }
-                return Math.min(prev + increment, 99);
+            setDisplayed((d) => {
+                const target = Math.max(progress, d);
+                if (d < target) return Math.min(target, d + Math.max(0.5, (target - d) * 0.25));
+                return d < 97 ? d + 0.03 : d;
             });
-        }, 300);
-
+        }, 100);
         return () => clearInterval(timer);
-    }, [loading]);
+    }, [loading, progress]);
 
     const [mode, setMode] = useState("ai");
     const [files, setFiles] = useState([]);
@@ -99,12 +80,12 @@ export default function CreateFlashcards() {
 
     const handleFiles = (fileList) => {
         const accepted = [...fileList].filter(
-            (file) => file.type === "application/pdf"
+            (file) => file.type === "application/pdf" || /\.pdf$/i.test(file.name)
         );
         if (accepted.length) {
             const file = accepted[0];
-            if (file.size > 2 * 1024 * 1024) {
-                alert("File too large. Maximum allowed size is 2MB.");
+            if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
+                alert(`File too large. Maximum allowed size is ${MAX_UPLOAD_MB} MB.`);
                 return;
             }
             setFiles([file]);
@@ -121,37 +102,41 @@ export default function CreateFlashcards() {
     const generateFromPdf = async () => {
         if (!files.length) return alert("Please choose a PDF first");
         setLoading(true);
+        setProgress(1);
+        setStageMessage("Uploading PDF...");
         const formData = new FormData();
         formData.append("pdf", files[0]);
+        formData.append("notebookId", uuid());
         formData.append("learningPrefs", JSON.stringify(learningPrefs));
+        const ctrl = new AbortController();
+        abortRef.current = ctrl;
 
         try {
-            const { data: newDeck } = await axios.post(`${BASE}/api/generate-deck`, formData)
+            let newDeck = null;
+            await streamNdjson("/generate-deck?stream=1", {
+                body: formData,
+                signal: ctrl.signal,
+                onEvent: (event) => {
+                    if (event.type === "progress") {
+                        if (event.message) setStageMessage(event.message);
+                        if (typeof event.progress === "number") setProgress(Math.round(event.progress * 100));
+                    } else if (event.type === "deck") {
+                        newDeck = event.deck;
+                    }
+                },
+            });
+            if (!newDeck) throw new Error("The server finished without returning a deck.");
             setProgress(100);
+            setDisplayed(100);
             await new Promise((r) => setTimeout(r, 400));
-            const sm2Defaults = {
-                repetition: 0,
-                interval: 0,
-                efactor: 2.5,
-                nextReview: Date.now(),
-            };
-            const deckWithSm2 = {
-                ...newDeck,
-                cards: newDeck.cards.map((c) => ({ ...sm2Defaults, ...c })),
-            };
-            setDecks((prev) => [...prev, deckWithSm2]);
+            setDecks((prev) => [...prev, newDeck]);
             navigate(`/deck/${newDeck.id}`);
         } catch (err) {
+            if (err.name === "AbortError") return;
             console.error(err);
-            const errMsg = err.response?.data?.error || err.response?.data?.message || err.message;
-            if (err.response?.status === 413 || (errMsg && errMsg.toLowerCase().includes("too large"))) {
-                alert("Error: File too large. Maximum allowed size is 2MB.");
-            } else if (err.response?.status === 429) {
-                alert("Error: Too many requests. Please wait a bit before trying again.");
-            } else {
-                alert(`Error: ${errMsg || "An unexpected error occurred. Please try again."}`);
-            }
+            alert(`Error: ${err.message || "An unexpected error occurred. Please try again."}`);
         } finally {
+            abortRef.current = null;
             setLoading(false);
         }
     };
@@ -299,14 +284,14 @@ export default function CreateFlashcards() {
                         {/* Title & Description */}
                         <h3 className="text-xl font-bold text-gray-900 mb-2">Creating Your Deck</h3>
                         <p className="text-sm text-gray-500 min-h-[40px] mb-6 flex items-center justify-center transition-all duration-300">
-                            {getLoadingMessage(progress)}
+                            {stageMessage}
                         </p>
 
                         {/* Progress Bar */}
                         <div className="w-full bg-gray-100 rounded-full h-3.5 overflow-hidden relative shadow-inner mb-4">
                             <div
                                 className="bg-gradient-to-r from-blue-600 to-indigo-600 h-full rounded-full transition-all duration-300 ease-out relative"
-                                style={{ width: `${progress}%` }}
+                                style={{ width: `${displayed}%` }}
                             >
                                 {/* Shimmering effect */}
                                 <div className="absolute inset-0 shimmer-bg"></div>
@@ -315,8 +300,14 @@ export default function CreateFlashcards() {
 
                         {/* Percentage */}
                         <span className="text-sm font-semibold text-blue-600 bg-blue-50 px-3 py-1 rounded-full border border-blue-100">
-                            {Math.round(progress)}%
+                            {Math.round(displayed)}%
                         </span>
+                        <button
+                            onClick={() => abortRef.current?.abort()}
+                            className="mt-5 text-sm text-gray-500 underline hover:text-gray-700"
+                        >
+                            Cancel
+                        </button>
                     </div>
                 </div>
             </div>
@@ -363,7 +354,7 @@ export default function CreateFlashcards() {
                                     <span className="underline">browse</span>
                                 </p>
                                 <p className="text-xs text-gray-400 mt-1">
-                                    Maximum file size: 2MB. Only PDF files are supported.
+                                    PDF up to {MAX_UPLOAD_MB} MB. It is indexed for search, so every card, quiz question and chat answer cites its source page.
                                 </p>
                             </>
                         ) : (

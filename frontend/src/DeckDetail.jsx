@@ -1,29 +1,24 @@
 import { useParams, useNavigate } from "react-router-dom";
 import { useDecks } from "./lib/DeckContext";
-import { v4 as uuid } from "uuid";
-import { useState, useRef, useEffect } from "react";
+import { useState } from "react";
 import {
-  Play,
   BarChart,
   Share2,
   BookOpen,
   CreditCard,
   Brain,
-  Menu,
-  Edit,
-  Trash2,
-  RotateCcw,
-  Plus,
-  X,
+  MessageSquare,
+  FileText,
   Settings,
 } from "lucide-react";
 
 import SummaryTab from "./SummaryTab";
 import StatsPopup from "./StatsPopup";
 import FlashcardView from "./FlashcardView";
-// import SettingsModal from "./showSettings";
-// import SharePopup from "./SharePopup";
 import SmartQuizView from "./QuizTab";
+import ChatTab from "./ChatTab";
+import SourcesTab from "./SourcesTab";
+import { apiJson } from "./lib/api";
 import "./mobileLandscape.css";
 
 // Custom Play icon
@@ -59,132 +54,83 @@ export default function DeckDetail() {
   const { decks, setDecks } = useDecks();
   const { id } = useParams();
   const navigate = useNavigate();
+  const [showStats, setShowStats] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showSharePopup, setShowSharePopup] = useState(false);
 
-  // Find current deck
   const deck = decks.find((d) => String(d.id) === id);
   if (!deck) {
     return <div className="p-8">Deck not found!</div>;
   }
 
-  // Initialize viewMode from deck property (persisted)
   const viewMode = deck.viewMode || "summary";
+  const notebookId = deck.notebookId ?? deck.id;
 
-  // Helper to change and persist viewMode on deck
   const changeViewMode = (newMode) => {
     setDecks((all) =>
       all.map((d) => (d.id === deck.id ? { ...d, viewMode: newMode } : d))
     );
   };
 
-  // Play handler based on last selected mode
   const handlePlay = () => {
     if (viewMode === "cards") navigate(`/deck/${deck.id}/play`);
     if (viewMode === "quiz") navigate(`/deck/${deck.id}/quiz/0`);
   };
 
-  // Popups, settings, taxonomy counts etc...
-  const [showStats, setShowStats] = useState(false);
-  const [showSettings, setShowSettings] = useState(false);
-  const [showSharePopup, setShowSharePopup] = useState(false);
-  const [showPopUp, setShowPopUp] = useState(false);
-  const [taxonomyCounts, setTaxonomyCounts] = useState({
-    Remembering: 0,
-    Understanding: 0,
-    Applying: 0,
-  });
-
-  useEffect(() => {
-    const counts = { Remembering: 0, Understanding: 0, Applying: 0 };
-    deck.cards.forEach((card) => {
-      counts[card.taxonomy] = (counts[card.taxonomy] || 0) + 1;
-    });
-    setTaxonomyCounts(counts);
-    if (!localStorage.getItem(`deck-${deck.id}-popup-shown`)) {
-      setShowPopUp(true);
-      localStorage.setItem(`deck-${deck.id}-popup-shown`, "true");
-    }
-  }, [deck]);
-
-
-  const shareLink = `https://relian.com/deck/${deck.id}?share=true`;
+  const shareLink = `${window.location.origin}/deck/${deck.id}`;
   const copyLink = () => {
     navigator.clipboard.writeText(shareLink);
     alert("Link copied to clipboard!");
   };
 
+  const updateDeck = (patch) =>
+    setDecks((all) => all.map((d) => (d.id === deck.id ? { ...d, ...patch } : d)));
+
   function resetDueDates() {
-    console.log("AA");
-    const nowISO = new Date().toISOString();
-    const updatedDecks = decks.map((d) =>
-      d.id !== deck.id
-        ? d
-        : {
-          ...d,
-          cards: d.cards.map((card) => ({
-            ...card,
-            nextReview: nowISO,
-            repetition: 0,
-            interval: 0,
-            efactor: 2.5,
-          })),
-          due: d.cards.length,
-        }
-    );
-    setDecks(updatedDecks);
-    localStorage.setItem("decks", JSON.stringify(updatedDecks));
+    const now = Date.now();
+    const reset = (item) => ({ ...item, nextReview: now, repetition: 0, interval: 0, efactor: 2.5 });
+    updateDeck({
+      cards: deck.cards.map(reset),
+      quiz: (deck.quiz ?? []).map(reset),
+      due: deck.cards.length,
+    });
     setShowSettings(false);
   }
 
   function handleDeleteDeck() {
-    const confirmDelete = window.confirm(
-      "Are you sure you want to delete this deck? This action cannot be undone."
-    );
-    if (confirmDelete) {
-      const updatedDecks = decks.filter((d) => d.id !== deck.id);
-      setDecks(updatedDecks);
-      localStorage.setItem("decks", JSON.stringify(updatedDecks));
+    if (window.confirm("Delete this deck and its indexed sources? This cannot be undone.")) {
+      // Best effort: the deck lives in localStorage, its sources on the server.
+      apiJson(`/notebooks/${encodeURIComponent(notebookId)}`, { method: "DELETE" }).catch(() => {});
+      localStorage.removeItem(`chat-${deck.id}`);
+      setDecks((all) => all.filter((d) => d.id !== deck.id));
       navigate("/");
-    }
-    setShowSettings(false);
-  }
-
-  function handleEditDetails() {
-    const newDescription = prompt(
-      "Enter new description for the deck:",
-      deck.description
-    );
-    if (newDescription !== null) {
-      const updatedDecks = decks.map((d) =>
-        d.id === deck.id ? { ...d, description: newDescription } : d
-      );
-      setDecks(updatedDecks);
-      localStorage.setItem("decks", JSON.stringify(updatedDecks));
     }
     setShowSettings(false);
   }
 
   function handleRename() {
     const newName = prompt("Enter new name for the deck:", deck.name);
-    if (newName) {
-      const updatedDecks = decks.map((d) =>
-        d.id === deck.id ? { ...d, name: newName } : d
-      );
-      setDecks(updatedDecks);
-      localStorage.setItem("decks", JSON.stringify(updatedDecks));
-    }
+    if (newName) updateDeck({ name: newName });
     setShowSettings(false);
   }
 
-  // Render
+  const tabs = [
+    { key: "summary", label: "Summary", icon: BookOpen },
+    { key: "cards", label: "Flashcards", icon: CreditCard },
+    { key: "quiz", label: "Smart Quiz", icon: Brain },
+    { key: "chat", label: "Ask", icon: MessageSquare },
+    { key: "sources", label: "Sources", icon: FileText },
+  ];
+  const canPlay = viewMode === "cards" || viewMode === "quiz";
+
   return (
     <div className="deckdetail-container w-full h-screen bg-gradient-to-br from-slate-50 via-blue-50 to-indigo-100 flex flex-col overflow-hidden">
-      {/* Header with Play, Stats, Share, Settings */}
       <header className="w-full bg-white/95 backdrop-blur-sm shadow-lg shadow-blue-100  border-b border-gray-200 z-50">
         <div className="px-4 lg:px-8">
-          <div className="flex justify-between items-center py-3">
-            <h1 className="font-bold text-gray-900">{deck.name}</h1>
+          <div className="flex justify-between items-center py-3 gap-3">
+            <h1 className="font-bold text-gray-900 truncate">{deck.name}</h1>
             <div className="flex items-center space-x-2">
-              {viewMode !== "summary" && (
+              {canPlay && (
                 <ActionButton
                   icon={PlayIcon}
                   label={viewMode === "cards" ? "Play" : "Quiz"}
@@ -192,60 +138,38 @@ export default function DeckDetail() {
                   variant={viewMode === "cards" ? "primary" : "quiz"}
                 />
               )}
-              <ActionButton
-                icon={BarChart}
-                label="Stats"
-                onClick={() => setShowStats(true)}
-              />
-              <ActionButton
-                icon={Share2}
-                label="Share"
-                onClick={() => setShowSharePopup((v) => !v)}
-              />
-              <ActionButton
-                icon={Settings}
-                label="Settings"
-                onClick={() => setShowSettings((v) => !v)}
-              />
+              <ActionButton icon={BarChart} label="Stats" onClick={() => setShowStats(true)} />
+              <ActionButton icon={Share2} label="Share" onClick={() => setShowSharePopup((v) => !v)} />
+              <ActionButton icon={Settings} label="Settings" onClick={() => setShowSettings((v) => !v)} />
             </div>
           </div>
         </div>
       </header>
 
-      {/* Tab Navigation */}
       <nav className="bg-white shadow-sm border-b border-gray-200 z-40">
-        <div className="px-4 lg:px-8">
-          <div className="flex">
-            <TabButton
-              label="Summary"
-              icon={BookOpen}
-              active={viewMode === "summary"}
-              onClick={() => changeViewMode("summary")}
-            />
-            <TabButton
-              label="Flashcards"
-              icon={CreditCard}
-              active={viewMode === "cards"}
-              onClick={() => changeViewMode("cards")}
-            />
-            <TabButton
-              label="Smart Quiz"
-              icon={Brain}
-              active={viewMode === "quiz"}
-              onClick={() => changeViewMode("quiz")}
-            />
+        <div className="px-4 lg:px-8 overflow-x-auto">
+          <div className="flex min-w-max" role="tablist">
+            {tabs.map((t) => (
+              <TabButton
+                key={t.key}
+                label={t.label}
+                icon={t.icon}
+                active={viewMode === t.key}
+                onClick={() => changeViewMode(t.key)}
+              />
+            ))}
           </div>
         </div>
       </nav>
 
-      {/* Main Content */}
       <main className="flex-1 overflow-y-auto px-4 lg:px-8 py-8">
         {viewMode === "summary" && <SummaryTab />}
         {viewMode === "cards" && <FlashcardView />}
         {viewMode === "quiz" && <SmartQuizView />}
+        {viewMode === "chat" && <ChatTab key={deck.id} onOpenSources={() => changeViewMode("sources")} />}
+        {viewMode === "sources" && <SourcesTab key={deck.id} />}
       </main>
 
-      {/* Modals and Popups */}
       {showStats && (
         <StatsPopup deckId={deck.id} onClose={() => setShowStats(false)} />
       )}
@@ -255,8 +179,6 @@ export default function DeckDetail() {
         onRsetDue={resetDueDates}
         onDelete={handleDeleteDeck}
         onRename={handleRename}
-        onEditDetails={handleEditDetails}
-      /* rename, edit, delete handlers */
       />
       <SharePopup
         showSharePopup={showSharePopup}
@@ -301,13 +223,15 @@ function TabButton({ label, icon: Icon, active, onClick }) {
   return (
     <button
       onClick={onClick}
-      className={`flex items-center space-x-2 py-4 px-6 border-b-3 transition font-medium ${active
+      role="tab"
+      aria-selected={active}
+      className={`flex items-center space-x-2 py-3 px-4 lg:px-6 border-b-3 transition font-medium ${active
         ? "border-blue-500 text-blue-600 bg-blue-100/50"
         : "border-transparent text-gray-500 hover:text-blue-500 hover:border-blue-200"
         }`}
     >
       <Icon className="w-5 h-5" />
-      <span className="text-2xl font-semibold">{label}</span>
+      <span className="text-lg font-semibold whitespace-nowrap">{label}</span>
     </button>
   );
 }
@@ -325,15 +249,6 @@ const SharePopup = ({
           <div className="bg-white p-6 rounded-xl shadow-xl text-black space-y-4 max-w-sm w-full ">
             <h2 className="text-xl font-bold">Share this Deck</h2>
             <p>Send this link to friends or colleagues:</p>
-            <div className="flex items-center">
-              <input
-                type="checkbox"
-                className="form-checkbox h-5 w-5 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
-              />
-              <span className="text-gray-700 text-sm ml-1">
-                Include PDF file
-              </span>
-            </div>
             <div className="flex items-center justify-between border rounded px-2 py-1">
               <span className="text-sm text-gray-800 truncate">
                 {shareLink}
@@ -361,7 +276,6 @@ function SettingsModal({
   isOpen,
   onClose,
   onRename,
-  onEditDetails,
   onRsetDue,
   onDelete,
 }) {

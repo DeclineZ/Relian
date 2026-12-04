@@ -2,15 +2,9 @@
 // Flipping card display for Q/A
 
 import { ThumbsUp } from "lucide-react";
+import { BloomBadge } from "../../lib/bloom.jsx";
+import { SourceChips } from "../sources/Citations.jsx";
 
-function getTaxonomyColorClass(taxonomy) {
-  switch (taxonomy) {
-    case "Remembering": return "text-blue-500";
-    case "Understanding": return "text-green-500";
-    case "Applying": return "text-yellow-500";
-    default: return "text-gray-500";
-  }
-}
 
 export default function FlashcardCard({ card, showAnswer, onShowAnswer, liked, onLike }) {
   if (!card) return null;
@@ -20,17 +14,13 @@ export default function FlashcardCard({ card, showAnswer, onShowAnswer, liked, o
         {/* Front (question) */}
         <div className="card-face flex items-center justify-center bg-white rounded shadow p-6 border border-gray-200 front">
           <p className="absolute top-4 left-4 text-6xl font-bold text-gray-300">Q</p>
-          <div className={`absolute top-6 text-sm font-medium ${getTaxonomyColorClass(card.taxonomy)}`}>
-            <strong>({card.taxonomy})</strong>
-          </div>
+          <BloomBadge level={card.taxonomy} className="absolute top-5" />
           <p className="text-center text-xl font-semibold text-black">{card.question}</p>
         </div>
         {/* Back (answer) */}
         <div className="card-face rotate-y-180 flex items-center justify-center bg-white rounded shadow p-6 border border-gray-200 back">
           <p className="absolute top-4 left-4 text-6xl font-bold text-gray-300">A</p>
-          <div className={`absolute top-6 text-sm font-medium ${getTaxonomyColorClass(card.taxonomy)}`}>
-            <strong>({card.taxonomy})</strong>
-          </div>
+          <BloomBadge level={card.taxonomy} className="absolute top-5" />
           <button
             onClick={(e) => { e.stopPropagation(); onLike(card.id); }}
             className="absolute top-3 right-3 rounded-full p-1 transition hover:bg-gray-100"
@@ -47,6 +37,7 @@ export default function FlashcardCard({ card, showAnswer, onShowAnswer, liked, o
               </div>
             )}
             <p className="text-center text-xl font-semibold mb-4 text-black">{card.answer}</p>
+            <SourceChips citations={card.citations} className="justify-center" />
           </div>
         </div>
       </div>

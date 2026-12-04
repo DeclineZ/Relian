@@ -13,6 +13,8 @@ import {
   Clock
 } from "lucide-react";
 import './mobileLandscape.css'
+import { BloomBadge } from "./lib/bloom.jsx";
+import { isDue } from "./lib/sm2.js";
 
 export default function SmartQuizView() {
   const { id } = useParams();
@@ -35,6 +37,9 @@ export default function SmartQuizView() {
     return {
       id: idx,
       question: q.question,
+      bloom: q.bloom,
+      due: q.lastPercent !== undefined && isDue(q),
+      attempted: raw !== null,
       percent: typeof best.percent === "number" ? best.percent : 0,
       positive: Array.isArray(best.positive) ? best.positive : [],
       negative: Array.isArray(best.negative) ? best.negative : [],
@@ -110,13 +115,21 @@ function QuizCard({ quiz, onRetry }) {
       <div onClick={() => quiz.answer&&setIsExpanded(!isExpanded)}  className="cursor-pointer  bg-white border-b border-blue-100 p-3">
         <div className="flex justify-between items-start">
           <div className="flex-1">
-            <div className="flex items-center space-x-3 mb-4">
+            <div className="flex flex-wrap items-center gap-2 mb-4">
               <span className="bg-blue-100 text-blue-700 text-sm font-semibold px-3 py-1.5 rounded-full">
                 {`Q${quiz.id + 1}`}
               </span>
-              <span className={`text-xs font-medium px-2 py-1 rounded-full border ${getPerformanceColor(quiz.percent)}`}>
-                {getPerformanceIcon(quiz.percent)} {quiz.percent}%
-              </span>
+              {quiz.bloom && <BloomBadge level={quiz.bloom} />}
+              {quiz.attempted ? (
+                <span className={`text-xs font-medium px-2 py-1 rounded-full border ${getPerformanceColor(quiz.percent)}`}>
+                  {getPerformanceIcon(quiz.percent)} best {quiz.percent}%
+                </span>
+              ) : (
+                <span className="text-xs font-medium px-2 py-1 rounded-full border border-gray-200 text-gray-500">Not tried</span>
+              )}
+              {quiz.due && (
+                <span className="text-xs font-medium px-2 py-1 rounded-full bg-violet-100 text-violet-700">Due for review</span>
+              )}
             </div>
             <p className="text-gray-900 font-medium leading-relaxed">
               {quiz.question}
@@ -124,13 +137,14 @@ function QuizCard({ quiz, onRetry }) {
           </div>
           <div className="flex items-center space-x-2 ml-4">
             {!isExpanded &&(<button
-              onClick={onRetry}
+              onClick={(e) => { e.stopPropagation(); onRetry(); }}
+              title="Answer this question"
               className="p-3 text-gray-400  hover:text-blue-500 hover:bg-blue-50 rounded-xl transition-colors"
             >
               <RotateCcw className="w-5 h-5 text-blue-500" />
             </button>)}
             {quiz.answer&&(<button
-              onClick={() => setIsExpanded(!isExpanded)}
+              onClick={(e) => { e.stopPropagation(); setIsExpanded(!isExpanded); }}
               className={`p-3 text-gray-400 "hover:text-blue-500 hover:bg-blue-50 transition-colors rounded-xl`}
               
             >

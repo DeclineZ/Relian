@@ -1,11 +1,11 @@
 import { useDecks } from './lib/DeckContext';
-import { useEffect, useState } from 'react';
 import {
   PieChart, Pie, Cell, ResponsiveContainer,
   BarChart, Bar, XAxis, YAxis, Tooltip, Legend
 } from 'recharts';
 import { X } from 'lucide-react';
 import './mobileLandscape.css'
+import { isDue } from './lib/sm2.js';
 
 export default function StatsPopup({ deckId, onClose, onReset }) {
 
@@ -19,33 +19,20 @@ export default function StatsPopup({ deckId, onClose, onReset }) {
   // Flashcard Stats: compute due dynamically from nextReview timestamps
   const now = Date.now();
   const totalCards = deck.cards.length;
-  const dueCount = deck.cards.filter((card) => {
-    if (!card.nextReview) return false;
-    const next = new Date(card.nextReview).getTime();
-    return next <= now;
-  }).length;
+  const dueCount = deck.cards.filter((card) => isDue(card, now)).length;
   const learnedCount = totalCards - dueCount;
-  const studiedPct = ((learnedCount / (totalCards || 1)) * 100).toFixed(1);
 
   // Quiz Stats from localStorage
 
-  const [quizData, setQuizData] = useState([]);
-  useEffect(() => {
-    if (Array.isArray(deck.quiz)) {
-      const data = deck.quiz.map((q, idx) => {
-        const raw = localStorage.getItem(`quiz-${deck.id}-${idx}-best`);
-        let percent = 0;
-        try {
-          const parsed = JSON.parse(raw) || {};
-          percent = parsed.percent || 0;
-        } catch {}
-        percent = Math.max(0, Math.min(percent, 100));
-        return { name: `Q${idx + 1}`, percent };
-      });
-      setQuizData(data);
+  const quizData = (Array.isArray(deck.quiz) ? deck.quiz : []).map((q, idx) => {
+    let percent = 0;
+    try {
+      percent = JSON.parse(localStorage.getItem(`quiz-${deck.id}-${idx}-best`))?.percent || 0;
+    } catch {
+      // ignore corrupt entries
     }
-  }, [deck]);
-  
+    return { name: `Q${idx + 1}`, percent: Math.max(0, Math.min(percent, 100)) };
+  });
 
   const totalQuiz = quizData.length;
   const avgQuizScore = (
